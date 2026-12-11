@@ -1,0 +1,177 @@
+classDiagram
+    direction LR
+
+    %% ---------- Application / UI ----------
+    class Main {
+        +main(String[] args) void
+    }
+
+    class ConsoleApplication {
+        -IncidentService service
+        -NotificationStrategyFactory strategyFactory
+        -InputReader reader
+        +run() void
+    }
+
+    class DemoRunner {
+        -IncidentService service
+        -NotificationStrategyFactory strategyFactory
+        +run() void
+    }
+
+    class InputReader {
+        +readRequired(String) String
+        +readInt(String, int, int) int
+        +readYesNo(String) boolean
+        +readEnum(String, Class) E
+    }
+
+    %% ---------- Service ----------
+    class IncidentService {
+        -NotificationContext notifier
+        -List~Observer~ observerCatalog
+        -Map~String,Incident~ incidents
+        +createIncident(String, String, String, IncidentPriority) Incident
+        +getAllIncidents() List~Incident~
+        +updateIncidentStatus(String, IncidentStatus) Incident
+        +subscribe(String, Observer) boolean
+        +unsubscribe(String, Observer) boolean
+        +getSubscribedObservers(String) List~Observer~
+        +sendIncidentSummary(String, String) void
+    }
+
+    %% ---------- Observer pattern ----------
+    class Subject {
+        <<interface>>
+        +subscribe(Observer) void
+        +unsubscribe(Observer) void
+        +notifyObservers(IncidentStatusChangedEvent) void
+    }
+
+    class Observer {
+        <<interface>>
+        +update(IncidentStatusChangedEvent) void
+        +getName() String
+        +getRole() String
+        +getRecipient() String
+    }
+
+    class Incident {
+        -String id
+        -String title
+        -String description
+        -String location
+        -IncidentPriority priority
+        -IncidentStatus status
+        -List~Observer~ subscribers
+        +changeStatus(IncidentStatus) void
+        +subscribe(Observer) void
+        +unsubscribe(Observer) void
+        +notifyObservers(IncidentStatusChangedEvent) void
+        +getSubscribers() List~Observer~
+    }
+
+    class AbstractIncidentObserver {
+        <<abstract>>
+        -String name
+        -String role
+        -String recipient
+        -NotificationContext notifier
+        #formatMessage(IncidentStatusChangedEvent) String
+        +update(IncidentStatusChangedEvent) void
+    }
+
+    class LaboratoryTechnician
+    class ITSupportStaff
+    class DepartmentCoordinator
+
+    class IncidentStatusChangedEvent {
+        -String incidentId
+        -String title
+        -String location
+        -IncidentPriority priority
+        -IncidentStatus previousStatus
+        -IncidentStatus newStatus
+        +getTransition() String
+    }
+
+    class IncidentPriority {
+        <<enumeration>>
+        LOW
+        MEDIUM
+        HIGH
+    }
+
+    class IncidentStatus {
+        <<enumeration>>
+        REPORTED
+        IN_PROGRESS
+        RESOLVED
+        +nextStatus() Optional
+        +canTransitionTo(IncidentStatus) boolean
+        +isFinal() boolean
+    }
+
+    %% ---------- Strategy pattern ----------
+    class NotificationStrategy {
+        <<interface>>
+        +send(String recipient, String message) void
+        +getName() String
+    }
+
+    class NotificationContext {
+        -NotificationStrategy strategy
+        +setStrategy(NotificationStrategy) void
+        +send(String, String) void
+        +getStrategyName() String
+    }
+
+    class NotificationStrategyFactory {
+        -Map registrations
+        +create(String) NotificationStrategy
+        +getOptions() List~StrategyOption~
+        +register(String, String, String, Supplier) void
+    }
+
+    class EmailNotificationStrategy
+    class SMSNotificationStrategy
+    class InAppNotificationStrategy
+
+    %% ---------- Relationships ----------
+    Main --> ConsoleApplication : creates
+    Main --> NotificationContext : creates shared notifier
+    Main --> LaboratoryTechnician : creates
+    Main --> ITSupportStaff : creates
+    Main --> DepartmentCoordinator : creates
+    Main --> IncidentService : wires
+
+    ConsoleApplication --> IncidentService : uses
+    ConsoleApplication --> NotificationStrategyFactory : selects strategy
+    ConsoleApplication --> InputReader : validates input
+    DemoRunner --> IncidentService : drives full scenario
+    DemoRunner --> NotificationStrategyFactory : selects strategy
+
+    IncidentService o-- "0..*" Incident : manages
+    IncidentService --> NotificationContext : sends through
+    IncidentService --> "0..*" Observer : observer catalog
+
+    Subject <|.. Incident : implements
+    Observer <|.. AbstractIncidentObserver : implements
+    AbstractIncidentObserver <|-- LaboratoryTechnician
+    AbstractIncidentObserver <|-- ITSupportStaff
+    AbstractIncidentObserver <|-- DepartmentCoordinator
+    AbstractIncidentObserver --> NotificationContext : delivers updates via
+
+    Incident --> "0..*" Observer : notifyObservers()
+    Incident --> IncidentStatusChangedEvent : creates
+    Incident --> IncidentStatus : has
+    Incident --> IncidentPriority : has
+
+    NotificationStrategy <|.. EmailNotificationStrategy : implements
+    NotificationStrategy <|.. SMSNotificationStrategy : implements
+    NotificationStrategy <|.. InAppNotificationStrategy : implements
+    NotificationContext o--> "1" NotificationStrategy : delegates send()
+    NotificationStrategyFactory ..> NotificationStrategy : creates
+    NotificationStrategyFactory ..> EmailNotificationStrategy : instantiates
+    NotificationStrategyFactory ..> SMSNotificationStrategy : instantiates
+    NotificationStrategyFactory ..> InAppNotificationStrategy : instantiates
